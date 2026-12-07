@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IoT Vulnerability Scanner | InfoSec Dashboard</title>
+    <!-- Google Fonts & FontAwesome -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <!-- Top Navigation Bar -->
+    <header class="navbar">
+        <div class="nav-brand">
+            <i class="fa-solid fa-shield-halved brand-icon"></i>
+            <div>
+                <div class="brand-title">IoT Vuln Scanner</div>
+                <div class="brand-sub">Course: Information Security (IS)</div>
+            </div>
+        </div>
+        <div class="nav-status">
+            <span class="status-pill" id="backend-status">
+                <i class="fa-solid fa-circle-dot dot-indicator"></i> Backend: Checking...
+            </span>
+            <span class="status-pill info">
+                <i class="fa-solid fa-network-wired"></i> Subnet: <strong id="detected-subnet">{{ default_subnet }}</strong>
+            </span>
+            <span class="status-pill info">
+                <i class="fa-solid fa-laptop"></i> Host: <strong>{{ local_ip }}</strong>
+            </span>
+            <button class="btn btn-outline-info btn-sm" onclick="openTheoryModal()">
+                <i class="fa-solid fa-graduation-cap"></i> IS Theory Guide
+            </button>
+        </div>
+    </header>
+
+    <div class="main-container">
+        <!-- Control Panel & Scan Trigger -->
+        <section class="panel control-panel">
+            <div class="control-row">
+                <div class="input-group">
+                    <label for="target-subnet"><i class="fa-solid fa-bullseye"></i> Target Subnet / CIDR</label>
+                    <input type="text" id="target-subnet" value="{{ default_subnet }}" placeholder="192.168.1.0/24">
+                </div>
+                <div class="checkbox-group">
+                    <label class="custom-checkbox">
+                        <input type="checkbox" id="perform-sweep" checked>
+                        <span class="checkmark"></span>
+                        Active ARP Discovery Sweep
+                    </label>
+                </div>
+                <div class="action-buttons">
+                    <button class="btn btn-primary" id="btn-scan" onclick="startLiveScan()">
+                        <i class="fa-solid fa-magnifying-glass"></i> Start Live Scan
+                    </button>
+                    <button class="btn btn-secondary" id="btn-demo" onclick="loadDemoNetwork()">
+                        <i class="fa-solid fa-bolt"></i> Load Demo Lab Network
+                    </button>
+                    <button class="btn btn-outline" id="btn-report-html" onclick="downloadReport('html')" disabled>
+                        <i class="fa-solid fa-file-arrow-down"></i> HTML Report
+                    </button>
+                    <button class="btn btn-outline" id="btn-report-json" onclick="downloadReport('json')" disabled>
+                        <i class="fa-solid fa-code"></i> JSON Log
+                    </button>
+                </div>
+            </div>
+
+            <!-- Live Progress Bar -->
+            <div class="progress-container" id="progress-container" style="display: none;">
+                <div class="progress-bar-bg">
+                    <div class="progress-bar-fill" id="progress-fill" style="width: 0%;"></div>
+                </div>
+                <div class="progress-status-line">
+                    <span id="progress-text">Initializing scan engine...</span>
+                    <span id="progress-percent">0%</span>
+                </div>
+                <div class="terminal-log" id="terminal-log">
+                    <div class="log-line text-muted">[System] Ready to initiate network vulnerability scan...</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Metrics Dashboard -->
+        <section class="metrics-grid">
+            <div class="metric-card">
+                <div class="metric-icon icon-blue"><i class="fa-solid fa-microchip"></i></div>
+                <div>
+                    <div class="metric-value" id="stat-devices">0</div>
+                    <div class="metric-label">Discovered Devices</div>
+                </div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-icon icon-cyan"><i class="fa-solid fa-door-open"></i></div>
+                <div>
+                    <div class="metric-value" id="stat-ports">0</div>
+                    <div class="metric-label">Open TCP Ports</div>
+                </div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-icon icon-red"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                <div>
+                    <div class="metric-value text-danger" id="stat-critical">0</div>
+                    <div class="metric-label">Critical Assets</div>
+                </div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-icon icon-orange"><i class="fa-solid fa-fire"></i></div>
+                <div>
+                    <div class="metric-value text-warning" id="stat-high">0</div>
+                    <div class="metric-label">High Risk Assets</div>
+                </div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-icon icon-purple"><i class="fa-solid fa-bug"></i></div>
+                <div>
+                    <div class="metric-value" id="stat-cves">0</div>
+                    <div class="metric-label">Identified CVEs</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Devices Section Header & Filter -->
+        <section class="inventory-section">
+            <div class="section-header">
+                <h2><i class="fa-solid fa-network-wired"></i> Discovered Network Endpoints & Vulnerabilities</h2>
+                <div class="filter-group">
+                    <span class="filter-label">Filter:</span>
+                    <button class="filter-btn active" onclick="filterDevices('ALL')">All</button>
+                    <button class="filter-btn" onclick="filterDevices('CRITICAL')">Critical</button>
+                    <button class="filter-btn" onclick="filterDevices('HIGH')">High</button>
+                    <button class="filter-btn" onclick="filterDevices('MEDIUM')">Medium</button>
+                    <button class="filter-btn" onclick="filterDevices('LOW')">Low</button>
+                </div>
+            </div>
+
+            <!-- Empty State Landing Message -->
+            <div class="empty-state" id="empty-state">
+                <i class="fa-solid fa-shield-virus empty-icon"></i>
+                <h3>No Active Scan Data</h3>
+                <p>Click <strong>"Start Live Scan"</strong> to scan your local network, or <strong>"Load Demo Lab Network"</strong> to inspect a realistic multi-device IoT simulation with real-world CVEs and default credential findings.</p>
+            </div>
+
+            <!-- Device Cards Container -->
+            <div class="devices-grid" id="devices-grid"></div>
+        </section>
+    </div>
+
+    <!-- Information Security Theory & Viva Modal -->
+    <div class="modal-overlay" id="theory-modal" style="display: none;">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-graduation-cap"></i> Course Information Security (IS) - Exam & Viva Guide</h3>
+                <button class="modal-close" onclick="closeTheoryModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <h4>1. Theoretical Principles of This Scanner:</h4>
+                <ul>
+                    <li><strong>Layer 2 vs. Layer 3:</strong> While IP addresses are ephemeral, the physical MAC address permanently identifies the hardware. The Address Resolution Protocol (ARP) translates IP &rarr; MAC.</li>
+                    <li><strong>IEEE OUI Fingerprinting:</strong> The first 24 bits (3 octets) of a MAC address are assigned to the vendor (e.g. <code>B8:27:EB</code> &rarr; Raspberry Pi Foundation, <code>BC:54:51</code> &rarr; Hikvision). This identifies IoT endpoints before opening any network ports.</li>
+                    <li><strong>Banner Grabbing:</strong> Interrogating open sockets to extract server header versions (e.g., <code>lighttpd/1.4.35</code>, <code>BusyBox telnetd</code>).</li>
+                    <li><strong>CVE & CVSS Scoring:</strong> Correlates software versions with the NIST National Vulnerability Database (NVD) and evaluates Common Vulnerability Scoring System (CVSS v3.1) metrics (0.0 to 10.0 scale).</li>
+                </ul>
+
+                <h4>2. OWASP IoT Top 10 Mapping:</h4>
+                <div class="table-responsive">
+                    <table class="theory-table">
+                        <thead>
+                            <tr><th>OWASP Category</th><th>Threat Description</th><th>Scanner Detection</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td><strong>I1: Weak Passwords</strong></td><td>Factory default credentials (admin:admin)</td><td>Safe HTTP & Telnet credential audit</td></tr>
+                            <tr><td><strong>I2: Insecure Services</strong></td><td>Cleartext management (Telnet Port 23)</td><td>Port scan & banner grabbing</td></tr>
+                            <tr><td><strong>I3: Insecure Interfaces</strong></td><td>Unauthenticated camera feeds (RTSP Port 554)</td><td>RTSP protocol handshake check</td></tr>
+                            <tr><td><strong>I7: Insecure Transfer</strong></td><td>Unencrypted web admin (HTTP vs HTTPS)</td><td>Port 80 detection without TLS</td></tr>
+                            <tr><td><strong>I8: Outdated Firmware</strong></td><td>Known unpatched CVEs (e.g. RomPager, Hikvision)</td><td>NVD API 2.0 & offline database lookup</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h4>3. Defense-in-Depth Remediation:</h4>
+                <ol>
+                    <li><strong>VLAN Segmentation:</strong> Isolate IoT devices on a dedicated guest/IoT VLAN.</li>
+                    <li><strong>Zero Trust:</strong> Disable legacy cleartext services (Telnet, FTP, UPnP). Enforce SSH and HTTPS.</li>
+                    <li><strong>Mandatory Credential Rotation:</strong> Force users to set a unique passphrase during initial setup.</li>
+                </ol>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" onclick="closeTheoryModal()">Close Guide</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/main.js"></script>
+</body>
+</html>

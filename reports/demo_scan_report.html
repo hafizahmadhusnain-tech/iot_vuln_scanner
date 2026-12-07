@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>IoT Security Assessment Report</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background: #0f172a; color: #f8fafc; padding: 30px; margin: 0; }
+        .container { max-width: 1100px; margin: 0 auto; background: #1e293b; border-radius: 12px; padding: 35px; border: 1px solid #334155; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+        h1, h2, h3, h5, h6 { color: #f1f5f9; }
+        .badge { padding: 5px 10px; border-radius: 6px; font-size: 0.82rem; font-weight: 600; display: inline-block; margin: 2px; }
+        .port-badge { background: #3b82f6; color: white; }
+        .badge-danger { background: #ef4444; color: white; }
+        .badge-warning { background: #f59e0b; color: white; }
+        .badge-info { background: #06b6d4; color: white; }
+        .risk-pill { font-size: 1rem; padding: 8px 16px; border-radius: 20px; color: white; font-weight: bold; }
+        .summary-box { display: flex; gap: 15px; margin-bottom: 30px; }
+        .stat-card { flex: 1; background: #0f172a; padding: 20px; border-radius: 8px; border: 1px solid #334155; text-align: center; }
+        .stat-val { font-size: 2.2rem; font-weight: bold; color: #38bdf8; }
+        .card { background: #0f172a; border: 1px solid #334155; border-radius: 8px; margin-bottom: 25px; }
+        .card-header { padding: 15px 20px; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; background: #162032; }
+        .card-body { padding: 20px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9rem; }
+        th, td { padding: 10px; border: 1px solid #334155; text-align: left; }
+        th { background: #1e293b; color: #94a3b8; }
+        code { background: #334155; padding: 2px 6px; border-radius: 4px; color: #38bdf8; }
+        .text-danger { color: #f87171; }
+        .text-warning { color: #fbbf24; }
+        .text-success { color: #4ade80; }
+        .text-muted { color: #94a3b8; }
+        .finding-item { margin-bottom: 12px; line-height: 1.5; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>IoT Vulnerability Assessment Report</h1>
+        <p class="text-muted">Target Subnet: <code>Local Network</code> | Generated on: 2026-10-25T17:17:16.635390 | Course: Information Security</p>
+        <hr style="border: 0; border-top: 1px solid #334155; margin: 25px 0;">
+
+        <h3>Executive Security Summary</h3>
+        <div class="summary-box">
+            <div class="stat-card">
+                <div class="stat-val">5</div>
+                <div class="text-muted">Scanned Devices</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-val" style="color: #f87171;">2</div>
+                <div class="text-muted">Critical Assets</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-val" style="color: #fbbf24;">1</div>
+                <div class="text-muted">High Risk Assets</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-val">7</div>
+                <div class="text-muted">Identified CVEs</div>
+            </div>
+        </div>
+
+        <h3>Device Analysis & Vulnerability Findings</h3>
+        
+        <div class="card device-card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div>
+                    <h5 class="mb-0"><strong>TP-Link Technologies</strong> (Router / Gateway)</h5>
+                    <small class="text-muted">IP: <code>192.168.10.1</code> | MAC: <code>4C:D0:CB:97:22:54</code></small>
+                </div>
+                <div>
+                    <span class="badge risk-pill" style="background-color: #ff4b4b;">
+                        Risk Score: 85 / 100 (CRITICAL)
+                    </span>
+                </div>
+            </div>
+            <div class="card-body">
+                <p><strong>Open Ports:</strong> <span class='badge port-badge'>53/domain</span><span class='badge port-badge'>80/http</span><span class='badge port-badge'>1900/upnp</span></p>
+
+                <h6>Security Audit Findings:</h6><ul>
+            <li class="finding-item">
+                <strong class="text-danger">[MEDIUM] Cleartext HTTP Web Management (No HTTPS)</strong><br>
+                <span>The router web interface operates over unencrypted HTTP. Web login passwords and session cookies are vulnerable to sniffing.</span><br>
+                <span class="text-success"><strong>Remediation:</strong> Enable HTTPS with TLS 1.3 encryption and redirect all HTTP traffic to HTTPS.</span>
+            </li>
+            
+            <li class="finding-item">
+                <strong class="text-danger">[LOW] UPnP / Control Endpoint Exposed</strong><br>
+                <span>Universal Plug and Play (UPnP) can allow rogue devices to automatically open port forwarding rules without authentication.</span><br>
+                <span class="text-success"><strong>Remediation:</strong> Disable UPnP service unless explicitly required by home automation.</span>
+            </li>
+            </ul>
+
+                <h6>Identified CVE Vulnerabilities:</h6><table class='table table-sm'><thead><tr><th>CVE</th><th>Severity</th><th>Description</th><th>Remediation</th></tr></thead><tbody>
+            <tr>
+                <td><strong>CVE-2014-9222</strong></td>
+                <td><span class='badge badge-danger'>CRITICAL (9.8)</span></td>
+                <td>Misfortune Cookie: Memory corruption vulnerability in Allegro RomPager web server. Allows remote attackers to gain administrator rights over residential routers.</td>
+                <td><em>Update router firmware to replace vulnerable RomPager stack; disable WAN management.</em></td>
+            </tr>
+            
+            <tr>
+                <td><strong>CVE-2019-12109</strong></td>
+                <td><span class='badge badge-warning'>HIGH (8.8)</span></td>
+                <td>Stack buffer overflow in MiniUPnPd when parsing SOAP HTTP requests, permitting remote denial of service or arbitrary code execution.</td>
+                <td><em>Disable UPnP service on router.</em></td>
+            </tr>
+            </tbody></table>
+            </div>
+        </div>
+        
+        <div class="card device-card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div>
+                    <h5 class="mb-0"><strong>Hangzhou Hikvision Digital Technology</strong> (IP Security Camera / DVR)</h5>
+                    <small class="text-muted">IP: <code>192.168.10.45</code> | MAC: <code>BC:54:51:88:A1:02</code></small>
+                </div>
+                <div>
+                    <span class="badge risk-pill" style="background-color: #ff4b4b;">
+                        Risk Score: 98 / 100 (CRITICAL)
+                    </span>
+                </div>
+            </div>
+            <div class="card-body">
+                <p><strong>Open Ports:</strong> <span class='badge port-badge'>80/http</span><span class='badge port-badge'>554/rtsp</span><span class='badge port-badge'>8000/http-alt</span></p>
+
+                <h6>Security Audit Findings:</h6><ul>
+            <li class="finding-item">
+                <strong class="text-danger">[CRITICAL] Factory Default Credentials Verified on HTTP (admin:12345)</strong><br>
+                <span>The device web management interface accepted factory default credentials: Username 'admin', Password '12345'. This is the exact attack vector exploited by Mirai-style IoT botnets.</span><br>
+                <span class="text-success"><strong>Remediation:</strong> Log in immediately and change the default administrative password to a strong, unique passphrase.</span>
+            </li>
+            
+            <li class="finding-item">
+                <strong class="text-danger">[HIGH] Unauthenticated RTSP Camera Stream Exposed (Port 554)</strong><br>
+                <span>The RTSP surveillance stream is streaming live video without authentication. Any local user can watch live security camera footage.</span><br>
+                <span class="text-success"><strong>Remediation:</strong> Enable RTSP Digest Authentication in the camera settings.</span>
+            </li>
+            </ul>
+
+                <h6>Identified CVE Vulnerabilities:</h6><table class='table table-sm'><thead><tr><th>CVE</th><th>Severity</th><th>Description</th><th>Remediation</th></tr></thead><tbody>
+            <tr>
+                <td><strong>CVE-2021-36260</strong></td>
+                <td><span class='badge badge-danger'>CRITICAL (9.8)</span></td>
+                <td>Critical command injection vulnerability in Hikvision web server. Allows unauthenticated remote attackers to execute arbitrary code with root privileges.</td>
+                <td><em>Upgrade Hikvision camera firmware immediately to the latest patched release from the official vendor portal.</em></td>
+            </tr>
+            
+            <tr>
+                <td><strong>CVE-2017-7921</strong></td>
+                <td><span class='badge badge-danger'>CRITICAL (9.8)</span></td>
+                <td>Improper authentication vulnerability in Hikvision IP cameras. Allows remote attackers to bypass authentication and retrieve camera snapshots or configurations.</td>
+                <td><em>Update camera firmware and place IP cameras on an isolated surveillance VLAN.</em></td>
+            </tr>
+            </tbody></table>
+            </div>
+        </div>
+        
+        <div class="card device-card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div>
+                    <h5 class="mb-0"><strong>Raspberry Pi Foundation</strong> (Single Board Computer)</h5>
+                    <small class="text-muted">IP: <code>192.168.10.72</code> | MAC: <code>B8:27:EB:43:91:DC</code></small>
+                </div>
+                <div>
+                    <span class="badge risk-pill" style="background-color: #ffa500;">
+                        Risk Score: 75 / 100 (HIGH)
+                    </span>
+                </div>
+            </div>
+            <div class="card-body">
+                <p><strong>Open Ports:</strong> <span class='badge port-badge'>22/ssh</span><span class='badge port-badge'>23/telnet</span></p>
+
+                <h6>Security Audit Findings:</h6><ul>
+            <li class="finding-item">
+                <strong class="text-danger">[HIGH] Unencrypted Telnet Service Exposed (Port 23)</strong><br>
+                <span>Telnet transmits all keystrokes, commands, and passwords in cleartext. Anyone with network access can sniff credentials or hijack the session.</span><br>
+                <span class="text-success"><strong>Remediation:</strong> Disable the Telnet daemon immediately. Migrate remote administrative access to SSH with key-based authentication.</span>
+            </li>
+            </ul>
+
+                <h6>Identified CVE Vulnerabilities:</h6><table class='table table-sm'><thead><tr><th>CVE</th><th>Severity</th><th>Description</th><th>Remediation</th></tr></thead><tbody>
+            <tr>
+                <td><strong>CVE-2021-42374</strong></td>
+                <td><span class='badge badge-warning'>HIGH (8.1)</span></td>
+                <td>Out-of-bounds read vulnerability in BusyBox ash shell when handling command evaluation, leading to denial of service or code execution.</td>
+                <td><em>Disable legacy Telnet. Migrate remote access to SSH with key-based authentication.</em></td>
+            </tr>
+            
+            <tr>
+                <td><strong>CVE-2020-15778</strong></td>
+                <td><span class='badge badge-warning'>HIGH (7.8)</span></td>
+                <td>Command injection vulnerability in OpenSSH scp utility via backtick shell interpolation.</td>
+                <td><em>Switch from scp to sftp or rsync, or upgrade to OpenSSH 8.8+.</em></td>
+            </tr>
+            </tbody></table>
+            </div>
+        </div>
+        
+        <div class="card device-card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div>
+                    <h5 class="mb-0"><strong>Espressif Inc. (ESP8266/ESP32)</strong> (IoT Microcontroller / Smart Sensor)</h5>
+                    <small class="text-muted">IP: <code>192.168.10.110</code> | MAC: <code>24:0A:C4:12:89:FE</code></small>
+                </div>
+                <div>
+                    <span class="badge risk-pill" style="background-color: #f0ad4e;">
+                        Risk Score: 45 / 100 (MEDIUM)
+                    </span>
+                </div>
+            </div>
+            <div class="card-body">
+                <p><strong>Open Ports:</strong> <span class='badge port-badge'>80/http</span><span class='badge port-badge'>1883/mqtt</span></p>
+
+                <h6>Security Audit Findings:</h6><ul>
+            <li class="finding-item">
+                <strong class="text-danger">[MEDIUM] Unencrypted MQTT Telemetry Broker (Port 1883)</strong><br>
+                <span>MQTT data packets are transmitted without TLS encryption, allowing eavesdropping on telemetry data or sensor spoofing.</span><br>
+                <span class="text-success"><strong>Remediation:</strong> Migrate MQTT broker to secure port 8883 (MQTTS) with TLS certificate verification.</span>
+            </li>
+            </ul>
+
+                <h6>Identified CVE Vulnerabilities:</h6><table class='table table-sm'><thead><tr><th>CVE</th><th>Severity</th><th>Description</th><th>Remediation</th></tr></thead><tbody>
+            <tr>
+                <td><strong>CVE-2021-34434</strong></td>
+                <td><span class='badge badge-warning'>HIGH (7.5)</span></td>
+                <td>Denial of service flaw in Eclipse Mosquitto when processing malformed MQTT CONNACK packets.</td>
+                <td><em>Upgrade Mosquitto broker to 2.0.12 or newer. Enforce TLS and client certificate authentication.</em></td>
+            </tr>
+            </tbody></table>
+            </div>
+        </div>
+        
+        <div class="card device-card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div>
+                    <h5 class="mb-0"><strong>Philips Lighting (Signify Hue)</strong> (Smart Lighting Gateway)</h5>
+                    <small class="text-muted">IP: <code>192.168.10.150</code> | MAC: <code>00:17:88:45:67:89</code></small>
+                </div>
+                <div>
+                    <span class="badge risk-pill" style="background-color: #00c853;">
+                        Risk Score: 15 / 100 (LOW)
+                    </span>
+                </div>
+            </div>
+            <div class="card-body">
+                <p><strong>Open Ports:</strong> <span class='badge port-badge'>80/http</span><span class='badge port-badge'>443/https</span></p>
+
+                <p class='text-success'>No critical configuration misconfigurations identified.</p>
+
+                <p class='text-muted'>No direct CVE vulnerabilities matched for running service banners.</p>
+            </div>
+        </div>
+        
+
+        <hr style="border: 0; border-top: 1px solid #334155; margin: 30px 0;">
+        <h3>Course Information Security Hardening Principles</h3>
+        <ol class="text-muted">
+            <li><strong>Network Segmentation:</strong> Isolate all IoT devices (cameras, sensors, smart plugs) into a dedicated VLAN separated from primary workstations.</li>
+            <li><strong>Credential Hardening:</strong> Mandate immediate change of default passwords. Enforce 16+ character passphrases and disable legacy Telnet/FTP.</li>
+            <li><strong>Encrypted Transport:</strong> Enforce TLS encryption for web management (HTTPS) and telemetry protocols (MQTT over TLS port 8883).</li>
+            <li><strong>Firmware Maintenance:</strong> Continuously monitor vendor security bulletins and patch known CVE vulnerabilities to prevent automated botnet recruitment.</li>
+        </ol>
+    </div>
+</body>
+</html>

@@ -1,0 +1,56 @@
+prefix,vendor,device_class
+4c:d0:cb,Shenzhen Huibaishi / TP-Link Technologies,Router / Gateway
+b8:27:eb,Raspberry Pi Foundation,Single Board Computer
+dc:a6:32,Raspberry Pi Foundation,Single Board Computer
+e4:5f:01,Raspberry Pi Foundation,Single Board Computer
+28:cd:c1,Raspberry Pi Foundation,Single Board Computer
+18:fe:34,Espressif Inc. (ESP8266/ESP32),IoT Microcontroller / Smart Sensor
+24:0a:c4,Espressif Inc. (ESP8266/ESP32),IoT Microcontroller / Smart Sensor
+30:ae:a4,Espressif Inc. (ESP8266/ESP32),IoT Microcontroller / Smart Sensor
+84:0d:8e,Espressif Inc. (ESP8266/ESP32),IoT Microcontroller / Smart Sensor
+a4:c1:38,Espressif Inc. (ESP8266/ESP32),IoT Microcontroller / Smart Sensor
+60:01:94,Espressif Inc. (ESP8266/ESP32),IoT Microcontroller / Smart Sensor
+cc:50:e3,Espressif Inc. (ESP8266/ESP32),IoT Microcontroller / Smart Sensor
+d8:bc:38,Espressif Inc. (ESP8266/ESP32),IoT Microcontroller / Smart Sensor
+bc:54:51,Hangzhou Hikvision Digital Technology,IP Security Camera / DVR
+a0:bd:cd,Hangzhou Hikvision Digital Technology,IP Security Camera / DVR
+44:19:b6,Hangzhou Hikvision Digital Technology,IP Security Camera / DVR
+e0:50:8b,Zhejiang Dahua Technology,IP Security Camera / NVR
+90:02:a9,Zhejiang Dahua Technology,IP Security Camera / NVR
+3c:ef:8c,Zhejiang Dahua Technology,IP Security Camera / NVR
+00:17:88,Philips Lighting (Signify Hue),Smart Lighting Gateway
+d0:52:a8,Tuya Smart Inc.,Smart Home Plug / Sensor
+f0:99:bf,Tuya Smart Inc.,Smart Home Plug / Sensor
+1c:3b:f3,Tuya Smart Inc.,Smart Home Plug / Sensor
+44:65:0d,Amazon Technologies Inc. (Echo / Ring),Smart Speaker / Video Doorbell
+68:54:fd,Amazon Technologies Inc. (Echo / Ring),Smart Speaker / Video Doorbell
+f4:f5:d8,Google LLC (Nest / Chromecast),Smart Display / Thermostat
+3c:84:6a,Google LLC (Nest / Chromecast),Smart Display / Thermostat
+00:08:9b,QNAP Systems Inc.,Network Attached Storage (NAS)
+24:5a:4c,QNAP Systems Inc.,Network Attached Storage (NAS)
+00:11:32,Synology Inc.,Network Attached Storage (NAS)
+b0:72:bf,Xiaomi Communications,Smart Appliance / Vacuum
+64:52:99,Xiaomi Communications,Smart Appliance / Vacuum
+ec:fa:bc,Ubiquiti Networks Inc.,Network AP / Security Gateway
+50:02:91,Ubiquiti Networks Inc.,Network AP / Security Gateway
+00:1f:1f,ASUSTeK Computer Inc.,Wireless Router / IoT Gateway
+f4:6d:04,ASUSTeK Computer Inc.,Wireless Router / IoT Gateway
+00:18:e7,D-Link Corporation,Wi-Fi Camera / Switch
+00:24:01,D-Link Corporation,Wi-Fi Camera / Switch
+00:09:5b,Netgear Inc.,Wi-Fi Router / Smart Switch
+20:4e:7f,Netgear Inc.,Wi-Fi Router / Smart Switch
+00:0c:43,Ralink Technology / MediaTek,Wireless IoT Module
+00:18:ae,Texas Instruments,Industrial IoT Controller
+70:b3:d5,Texas Instruments,Zigbee / Thread IoT Module
+00:04:4b,NVIDIA Corporation,AI Edge / Jetson IoT
+48:b0:2d,NVIDIA Corporation,AI Edge / Jetson IoT
+00:1a:2b,Intel Corporation,Computing Device
+34:e8:94,Intel Corporation,Computing Device
+ac:bc:32,Apple Inc.,Mobile / HomePod Hub
+bc:d0:74,Apple Inc.,Mobile / HomePod Hub
+00:12:fb,Samsung Electronics,Smart TV / SmartThings Hub
+5c:c6:d0,Samsung Electronics,Smart TV / SmartThings Hub
+00:0c:29,VMware Inc.,Virtual Machine (Lab Environment)
+00:50:56,VMware Inc.,Virtual Machine (Lab Environment)
+08:00:27,PCS Systemtechnik / VirtualBox,Virtual Machine (Lab Environment)
+00:15:5d,Microsoft Hyper-V,Virtual Machine (Lab Environment)
