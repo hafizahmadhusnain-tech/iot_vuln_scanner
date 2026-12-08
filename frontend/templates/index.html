@@ -3,13 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>IoT Vulnerability Scanner | InfoSec Dashboard</title>
-    <!-- Google Fonts & FontAwesome -->
+    <title>IoT Vulnerability Scanner | InfoSec Platform</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="/static/css/style.css">
+    <!-- Cytoscape.js (Upgrade #4: Network Topology) -->
+    <script src="/static/js/cytoscape.min.js" onerror="this.onerror=null;this.src='https://unpkg.com/cytoscape@3.29.2/dist/cytoscape.min.js';"></script>
 </head>
 <body>
     <!-- Top Navigation Bar -->
@@ -17,13 +18,13 @@
         <div class="nav-brand">
             <i class="fa-solid fa-shield-halved brand-icon"></i>
             <div>
-                <div class="brand-title">IoT Vuln Scanner</div>
-                <div class="brand-sub">Course: Information Security (IS)</div>
+                <div class="brand-title">IoT Vuln Scanner <span class="version-tag">v2.0</span></div>
+                <div class="brand-sub">Course: Information Security (IS) | Zero-Cost Stack</div>
             </div>
         </div>
         <div class="nav-status">
             <span class="status-pill" id="backend-status">
-                <i class="fa-solid fa-circle-dot dot-indicator"></i> Backend: Checking...
+                <i class="fa-solid fa-circle-dot dot-indicator"></i> Engine: Checking...
             </span>
             <span class="status-pill info">
                 <i class="fa-solid fa-network-wired"></i> Subnet: <strong id="detected-subnet">{{ default_subnet }}</strong>
@@ -31,6 +32,12 @@
             <span class="status-pill info">
                 <i class="fa-solid fa-laptop"></i> Host: <strong>{{ local_ip }}</strong>
             </span>
+            <span class="status-pill online" id="user-badge" style="display: none;">
+                <i class="fa-solid fa-user-shield"></i> <span id="user-badge-text"></span>
+            </span>
+            <button class="btn btn-outline btn-sm" id="btn-logout" onclick="logoutUser()" style="display: none;">
+                <i class="fa-solid fa-right-from-bracket"></i> Logout
+            </button>
             <button class="btn btn-outline-info btn-sm" onclick="openTheoryModal()">
                 <i class="fa-solid fa-graduation-cap"></i> IS Theory Guide
             </button>
@@ -38,153 +45,355 @@
     </header>
 
     <div class="main-container">
-        <!-- Control Panel & Scan Trigger -->
-        <section class="panel control-panel">
-            <div class="control-row">
-                <div class="input-group">
-                    <label for="target-subnet"><i class="fa-solid fa-bullseye"></i> Target Subnet / CIDR</label>
-                    <input type="text" id="target-subnet" value="{{ default_subnet }}" placeholder="192.168.1.0/24">
+        <!-- Upgrade #7: Security Hardening & JWT Login Gate -->
+        <section class="auth-gate" id="auth-panel">
+            <div class="auth-card">
+                <div class="auth-header">
+                    <i class="fa-solid fa-lock auth-lock-icon"></i>
+                    <h2>Administrator &amp; Analyst Access Control (JWT)</h2>
+                    <p>Protected by FastAPI + Pydantic validation, salted PBKDF2-SHA256 hashing, brute-force rate limiting, and signed HS256 JWT tokens.</p>
                 </div>
-                <div class="checkbox-group">
-                    <label class="custom-checkbox">
-                        <input type="checkbox" id="perform-sweep" checked>
-                        <span class="checkmark"></span>
-                        Active ARP Discovery Sweep
-                    </label>
-                </div>
-                <div class="action-buttons">
-                    <button class="btn btn-primary" id="btn-scan" onclick="startLiveScan()">
-                        <i class="fa-solid fa-magnifying-glass"></i> Start Live Scan
+                <form onsubmit="handleLogin(event)" class="auth-form">
+                    <div class="input-group">
+                        <label for="login-username">Username</label>
+                        <input type="text" id="login-username" placeholder="admin" required>
+                    </div>
+                    <div class="input-group">
+                        <label for="login-password">Password</label>
+                        <input type="password" id="login-password" placeholder="Enter password" required>
+                    </div>
+                    <div class="auth-error" id="login-error" style="display: none;"></div>
+                    <button type="submit" class="btn btn-primary btn-full" id="btn-login">
+                        <i class="fa-solid fa-key"></i> Authenticate &amp; Issue JWT Token
                     </button>
-                    <button class="btn btn-secondary" id="btn-demo" onclick="loadDemoNetwork()">
-                        <i class="fa-solid fa-bolt"></i> Load Demo Lab Network
-                    </button>
-                    <button class="btn btn-outline" id="btn-report-html" onclick="downloadReport('html')" disabled>
-                        <i class="fa-solid fa-file-arrow-down"></i> HTML Report
-                    </button>
-                    <button class="btn btn-outline" id="btn-report-json" onclick="downloadReport('json')" disabled>
-                        <i class="fa-solid fa-code"></i> JSON Log
-                    </button>
-                </div>
-            </div>
-
-            <!-- Live Progress Bar -->
-            <div class="progress-container" id="progress-container" style="display: none;">
-                <div class="progress-bar-bg">
-                    <div class="progress-bar-fill" id="progress-fill" style="width: 0%;"></div>
-                </div>
-                <div class="progress-status-line">
-                    <span id="progress-text">Initializing scan engine...</span>
-                    <span id="progress-percent">0%</span>
-                </div>
-                <div class="terminal-log" id="terminal-log">
-                    <div class="log-line text-muted">[System] Ready to initiate network vulnerability scan...</div>
+                </form>
+                <div class="demo-creds-box">
+                    <div class="demo-creds-title"><i class="fa-solid fa-flask"></i> Course Demo / Viva Accounts</div>
+                    <div class="demo-creds-row">
+                        <span><strong>Admin:</strong> <code>admin</code> / <code>InfoSec@2026!</code> (Full Scan + Alerts)</span>
+                        <button type="button" class="btn btn-outline btn-sm" onclick="fillCredentials('admin', 'InfoSec@2026!')">Use Admin</button>
+                    </div>
+                    <div class="demo-creds-row">
+                        <span><strong>Analyst:</strong> <code>analyst</code> / <code>Viewer@2026!</code> (Read-Only + Demo)</span>
+                        <button type="button" class="btn btn-outline btn-sm" onclick="fillCredentials('analyst', 'Viewer@2026!')">Use Analyst</button>
+                    </div>
                 </div>
             </div>
         </section>
 
-        <!-- Metrics Dashboard -->
-        <section class="metrics-grid">
-            <div class="metric-card">
-                <div class="metric-icon icon-blue"><i class="fa-solid fa-microchip"></i></div>
-                <div>
-                    <div class="metric-value" id="stat-devices">0</div>
-                    <div class="metric-label">Discovered Devices</div>
+        <!-- Main Authenticated Dashboard -->
+        <div id="dashboard-content" style="display: none;">
+            <!-- Control Panel & Scan Trigger -->
+            <section class="panel control-panel">
+                <div class="control-row">
+                    <div class="input-group">
+                        <label for="target-subnet"><i class="fa-solid fa-bullseye"></i> Target Subnet / CIDR</label>
+                        <input type="text" id="target-subnet" value="{{ default_subnet }}" placeholder="192.168.10.0/24">
+                    </div>
+                    <div class="checkbox-group">
+                        <label class="custom-checkbox">
+                            <input type="checkbox" id="perform-sweep" checked>
+                            Active ARP Sweep
+                        </label>
+                        <label class="custom-checkbox" style="margin-left: 14px;">
+                            <input type="checkbox" id="use-nmap" {% if nmap_available %}checked{% endif %}>
+                            Use Nmap ({{ 'Detected' if nmap_available else 'Fallback Python' }})
+                        </label>
+                    </div>
+                    <div class="action-buttons">
+                        <button class="btn btn-primary" id="btn-scan" onclick="startLiveScan()">
+                            <i class="fa-solid fa-magnifying-glass"></i> Start Live Scan
+                        </button>
+                        <button class="btn btn-secondary" id="btn-demo" onclick="loadDemoNetwork()">
+                            <i class="fa-solid fa-bolt"></i> Offline Demo Lab
+                        </button>
+                        <button class="btn btn-outline" id="btn-report-html" onclick="downloadReport('html')" disabled>
+                            <i class="fa-solid fa-file-arrow-down"></i> HTML Report
+                        </button>
+                        <button class="btn btn-outline" id="btn-report-json" onclick="downloadReport('json')" disabled>
+                            <i class="fa-solid fa-code"></i> JSON Log
+                        </button>
+                    </div>
                 </div>
-            </div>
-            <div class="metric-card">
-                <div class="metric-icon icon-cyan"><i class="fa-solid fa-door-open"></i></div>
-                <div>
-                    <div class="metric-value" id="stat-ports">0</div>
-                    <div class="metric-label">Open TCP Ports</div>
-                </div>
-            </div>
-            <div class="metric-card">
-                <div class="metric-icon icon-red"><i class="fa-solid fa-triangle-exclamation"></i></div>
-                <div>
-                    <div class="metric-value text-danger" id="stat-critical">0</div>
-                    <div class="metric-label">Critical Assets</div>
-                </div>
-            </div>
-            <div class="metric-card">
-                <div class="metric-icon icon-orange"><i class="fa-solid fa-fire"></i></div>
-                <div>
-                    <div class="metric-value text-warning" id="stat-high">0</div>
-                    <div class="metric-label">High Risk Assets</div>
-                </div>
-            </div>
-            <div class="metric-card">
-                <div class="metric-icon icon-purple"><i class="fa-solid fa-bug"></i></div>
-                <div>
-                    <div class="metric-value" id="stat-cves">0</div>
-                    <div class="metric-label">Identified CVEs</div>
-                </div>
-            </div>
-        </section>
 
-        <!-- Devices Section Header & Filter -->
-        <section class="inventory-section">
-            <div class="section-header">
-                <h2><i class="fa-solid fa-network-wired"></i> Discovered Network Endpoints & Vulnerabilities</h2>
-                <div class="filter-group">
-                    <span class="filter-label">Filter:</span>
-                    <button class="filter-btn active" onclick="filterDevices('ALL')">All</button>
-                    <button class="filter-btn" onclick="filterDevices('CRITICAL')">Critical</button>
-                    <button class="filter-btn" onclick="filterDevices('HIGH')">High</button>
-                    <button class="filter-btn" onclick="filterDevices('MEDIUM')">Medium</button>
-                    <button class="filter-btn" onclick="filterDevices('LOW')">Low</button>
+                <!-- Live Progress Bar -->
+                <div class="progress-container" id="progress-container" style="display: none;">
+                    <div class="progress-bar-bg">
+                        <div class="progress-bar-fill" id="progress-fill" style="width: 0%;"></div>
+                    </div>
+                    <div class="progress-status-line">
+                        <span id="progress-text">Initializing scan engine...</span>
+                        <span id="progress-percent">0%</span>
+                    </div>
+                    <div class="terminal-log" id="terminal-log">
+                        <div class="log-line text-muted">[System] Authenticated session ready.</div>
+                    </div>
                 </div>
+            </section>
+
+            <!-- Metrics Dashboard -->
+            <section class="metrics-grid">
+                <div class="metric-card">
+                    <div class="metric-icon icon-blue"><i class="fa-solid fa-microchip"></i></div>
+                    <div>
+                        <div class="metric-value" id="stat-devices">0</div>
+                        <div class="metric-label">Discovered Devices</div>
+                    </div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-icon icon-cyan"><i class="fa-solid fa-door-open"></i></div>
+                    <div>
+                        <div class="metric-value" id="stat-ports">0</div>
+                        <div class="metric-label">Open TCP Ports</div>
+                    </div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-icon icon-red"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                    <div>
+                        <div class="metric-value text-danger" id="stat-critical">0</div>
+                        <div class="metric-label">Critical Assets</div>
+                    </div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-icon icon-orange"><i class="fa-solid fa-skull-crossbones"></i></div>
+                    <div>
+                        <div class="metric-value text-warning" id="stat-kev">0</div>
+                        <div class="metric-label">CISA KEV Exploited</div>
+                    </div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-icon icon-purple"><i class="fa-solid fa-bug"></i></div>
+                    <div>
+                        <div class="metric-value" id="stat-cves">0</div>
+                        <div class="metric-label">Identified CVEs</div>
+                    </div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-icon icon-green"><i class="fa-solid fa-clock-rotate-left"></i></div>
+                    <div>
+                        <div class="metric-value" id="stat-history-count">0</div>
+                        <div class="metric-label">SQLite History Runs</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Security Drift Notification Banner -->
+            <div class="drift-banner" id="drift-banner" style="display: none;"></div>
+
+            <!-- Main Navigation Tabs -->
+            <div class="tabs-bar">
+                <button class="tab-btn active" data-tab="tab-devices" onclick="switchTab('tab-devices')">
+                    <i class="fa-solid fa-server"></i> Devices &amp; Threat Intel
+                </button>
+                <button class="tab-btn" data-tab="tab-topology" onclick="switchTab('tab-topology')">
+                    <i class="fa-solid fa-diagram-project"></i> Network Topology (Cytoscape.js)
+                </button>
+                <button class="tab-btn" data-tab="tab-ai" onclick="switchTab('tab-ai')">
+                    <i class="fa-solid fa-robot"></i> AI Security Analyst (Gemini + LangChain)
+                </button>
+                <button class="tab-btn" data-tab="tab-history" onclick="switchTab('tab-history')">
+                    <i class="fa-solid fa-database"></i> Security History &amp; Drift (SQLite)
+                </button>
+                <button class="tab-btn" data-tab="tab-alerts" onclick="switchTab('tab-alerts')">
+                    <i class="fa-solid fa-bell"></i> n8n Alerts &amp; Hardening
+                </button>
             </div>
 
-            <!-- Empty State Landing Message -->
-            <div class="empty-state" id="empty-state">
-                <i class="fa-solid fa-shield-virus empty-icon"></i>
-                <h3>No Active Scan Data</h3>
-                <p>Click <strong>"Start Live Scan"</strong> to scan your local network, or <strong>"Load Demo Lab Network"</strong> to inspect a realistic multi-device IoT simulation with real-world CVEs and default credential findings.</p>
-            </div>
+            <!-- TAB 1: Devices & Threat Intelligence -->
+            <section id="tab-devices" class="tab-panel active">
+                <div class="section-header">
+                    <h2><i class="fa-solid fa-network-wired"></i> Discovered Endpoints (NVD + CISA KEV + EPSS)</h2>
+                    <div class="filter-group">
+                        <span class="filter-label">Filter:</span>
+                        <button class="filter-btn active" onclick="filterDevices('ALL')">All</button>
+                        <button class="filter-btn" onclick="filterDevices('CRITICAL')">Critical</button>
+                        <button class="filter-btn" onclick="filterDevices('HIGH')">High</button>
+                        <button class="filter-btn" onclick="filterDevices('MEDIUM')">Medium</button>
+                        <button class="filter-btn" onclick="filterDevices('LOW')">Low</button>
+                        <button class="filter-btn" onclick="filterDevices('KEV')">CISA KEV Only</button>
+                    </div>
+                </div>
 
-            <!-- Device Cards Container -->
-            <div class="devices-grid" id="devices-grid"></div>
-        </section>
+                <div class="empty-state" id="empty-state">
+                    <i class="fa-solid fa-shield-virus empty-icon"></i>
+                    <h3>Ready for Security Assessment</h3>
+                    <p>Click <strong>"Start Live Scan"</strong> (Admin) to scan your local subnet, or <strong>"Offline Demo Lab"</strong> to explore CISA KEV exploits, EPSS scoring, Cytoscape topology, SQLite drift detection, and the AI Analyst.</p>
+                </div>
+
+                <div class="devices-grid" id="devices-grid"></div>
+            </section>
+
+            <!-- TAB 2: Network Topology (Cytoscape.js) -->
+            <section id="tab-topology" class="tab-panel" style="display: none;">
+                <div class="panel">
+                    <div class="section-header">
+                        <h2><i class="fa-solid fa-diagram-project"></i> Interactive IoT Network Topology</h2>
+                        <div class="topology-controls">
+                            <button class="btn btn-outline btn-sm" onclick="renderTopology('concentric')">Concentric</button>
+                            <button class="btn btn-outline btn-sm" onclick="renderTopology('breadthfirst')">Tree</button>
+                            <button class="btn btn-outline btn-sm" onclick="renderTopology('circle')">Circle</button>
+                            <button class="btn btn-outline btn-sm" onclick="fitTopology()">Reset Zoom</button>
+                        </div>
+                    </div>
+                    <div class="topology-legend">
+                        <span><span class="legend-dot" style="background:#38bdf8;"></span> Gateway / Scanner</span>
+                        <span><span class="legend-dot" style="background:#ef4444;"></span> Critical / CISA KEV</span>
+                        <span><span class="legend-dot" style="background:#f97316;"></span> High Risk</span>
+                        <span><span class="legend-dot" style="background:#eab308;"></span> Medium Risk</span>
+                        <span><span class="legend-dot" style="background:#22c55e;"></span> Low Risk</span>
+                        <span class="text-muted" style="margin-left:auto;">Click any node to inspect details</span>
+                    </div>
+                    <div class="topology-wrapper">
+                        <div id="cy-container" class="cy-canvas"></div>
+                        <div id="node-inspector" class="node-inspector">
+                            <h4><i class="fa-solid fa-crosshairs"></i> Node Inspector</h4>
+                            <p class="text-muted">Click a device node on the topology map to inspect its IP, MAC, open ports, and risk factors.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 3: AI Security Analyst (Gemini API + LangChain) -->
+            <section id="tab-ai" class="tab-panel" style="display: none;">
+                <div class="panel">
+                    <div class="section-header">
+                        <h2><i class="fa-solid fa-robot"></i> AI Security Analyst (LangChain + Google Gemini)</h2>
+                    </div>
+                    <div class="ai-controls-row">
+                        <div class="input-group" style="flex:1;">
+                            <label for="gemini-api-key">Optional Free Gemini API Key (session only — leave blank for Offline AI Demo Mode)</label>
+                            <input type="password" id="gemini-api-key" placeholder="AIza... (optional)">
+                        </div>
+                        <button class="btn btn-primary" onclick="runNetworkAIAnalysis()" style="margin-top:22px;">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> Generate Executive Network Briefing
+                        </button>
+                    </div>
+                    <div id="ai-network-output" class="ai-output-box" style="margin-top: 18px;">
+                        <p class="text-muted">Run a scan or load the Offline Demo Lab, then click <strong>"Generate Executive Network Briefing"</strong> — or click <strong>"Ask AI Analyst"</strong> on any individual device card.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 4: Security History & Drift Detection (SQLite) -->
+            <section id="tab-history" class="tab-panel" style="display: none;">
+                <div class="panel">
+                    <div class="section-header">
+                        <h2><i class="fa-solid fa-database"></i> SQLite Security Scan History &amp; Drift Detection</h2>
+                        <button class="btn btn-outline btn-sm" onclick="refreshHistory()">
+                            <i class="fa-solid fa-rotate"></i> Refresh History
+                        </button>
+                    </div>
+                    <div id="drift-detail-box" class="drift-detail-box" style="display: none;"></div>
+                    <div class="table-responsive">
+                        <table class="cve-table">
+                            <thead>
+                                <tr>
+                                    <th>Scan ID</th>
+                                    <th>Timestamp</th>
+                                    <th>Target Subnet</th>
+                                    <th>Mode</th>
+                                    <th>Devices</th>
+                                    <th>Critical</th>
+                                    <th>CISA KEV</th>
+                                    <th>Avg Risk</th>
+                                    <th>User</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="history-table-body">
+                                <tr><td colspan="10" class="text-muted">Loading scan history...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 5: n8n Automated Alerts & Security Hardening -->
+            <section id="tab-alerts" class="tab-panel" style="display: none;">
+                <div class="two-col-grid">
+                    <div class="panel">
+                        <h3><i class="fa-solid fa-bell"></i> n8n Automated Alert Configuration</h3>
+                        <p class="text-muted" style="font-size:0.86rem; margin: 8px 0 14px;">
+                            Automatically sends JSON webhooks to n8n Community Edition whenever a device exceeds the risk threshold or has a CISA KEV vulnerability.
+                        </p>
+                        <div class="input-group" style="margin-bottom: 12px;">
+                            <label for="n8n-webhook-url">n8n Webhook URL (leave blank for Offline Simulator)</label>
+                            <input type="text" id="n8n-webhook-url" placeholder="http://localhost:5678/webhook/iot-security-alert">
+                        </div>
+                        <div class="input-group" style="margin-bottom: 14px;">
+                            <label for="alert-threshold">Alert Risk Score Threshold (0 - 100)</label>
+                            <input type="number" id="alert-threshold" value="75" min="0" max="100">
+                        </div>
+                        <div class="action-buttons" style="margin:0;">
+                            <button class="btn btn-primary" id="btn-test-alert" onclick="sendTestAlert()">
+                                <i class="fa-solid fa-paper-plane"></i> Send Test Alert
+                            </button>
+                            <button class="btn btn-outline" onclick="downloadN8nWorkflow()">
+                                <i class="fa-solid fa-download"></i> Download n8n Workflow JSON
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="panel">
+                        <h3><i class="fa-solid fa-shield-halved"></i> Active Security Hardening Controls</h3>
+                        <ul class="hardening-list">
+                            <li><i class="fa-solid fa-check text-success"></i> <strong>JWT Authentication:</strong> Signed HS256 Bearer tokens with expiration.</li>
+                            <li><i class="fa-solid fa-check text-success"></i> <strong>Role-Based Access Control (RBAC):</strong> Live scans &amp; alert config restricted to <code>admin</code>.</li>
+                            <li><i class="fa-solid fa-check text-success"></i> <strong>Password Security:</strong> Salted PBKDF2-HMAC-SHA256 (100,000 iterations).</li>
+                            <li><i class="fa-solid fa-check text-success"></i> <strong>Brute-Force Protection:</strong> Login rate limiting (10 attempts / 60s).</li>
+                            <li><i class="fa-solid fa-check text-success"></i> <strong>Input Validation:</strong> Pydantic IPv4/CIDR sanitization blocks command injection.</li>
+                            <li><i class="fa-solid fa-check text-success"></i> <strong>HTTP Headers:</strong> <code>X-Frame-Options: DENY</code>, <code>X-Content-Type-Options: nosniff</code>.</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="section-header">
+                        <h3><i class="fa-solid fa-list-check"></i> Automated Alert Audit Log</h3>
+                        <button class="btn btn-outline btn-sm" onclick="refreshAlerts()">
+                            <i class="fa-solid fa-rotate"></i> Refresh Log
+                        </button>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="cve-table">
+                            <thead>
+                                <tr>
+                                    <th>Time</th>
+                                    <th>Device IP</th>
+                                    <th>Vendor</th>
+                                    <th>Risk</th>
+                                    <th>Trigger Issue</th>
+                                    <th>Status</th>
+                                    <th>Destination</th>
+                                </tr>
+                            </thead>
+                            <tbody id="alerts-table-body">
+                                <tr><td colspan="7" class="text-muted">No alerts recorded yet.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </div>
     </div>
 
     <!-- Information Security Theory & Viva Modal -->
     <div class="modal-overlay" id="theory-modal" style="display: none;">
         <div class="modal-card">
             <div class="modal-header">
-                <h3><i class="fa-solid fa-graduation-cap"></i> Course Information Security (IS) - Exam & Viva Guide</h3>
+                <h3><i class="fa-solid fa-graduation-cap"></i> Course Information Security (IS) - Exam &amp; Viva Guide</h3>
                 <button class="modal-close" onclick="closeTheoryModal()">&times;</button>
             </div>
             <div class="modal-body">
-                <h4>1. Theoretical Principles of This Scanner:</h4>
-                <ul>
-                    <li><strong>Layer 2 vs. Layer 3:</strong> While IP addresses are ephemeral, the physical MAC address permanently identifies the hardware. The Address Resolution Protocol (ARP) translates IP &rarr; MAC.</li>
-                    <li><strong>IEEE OUI Fingerprinting:</strong> The first 24 bits (3 octets) of a MAC address are assigned to the vendor (e.g. <code>B8:27:EB</code> &rarr; Raspberry Pi Foundation, <code>BC:54:51</code> &rarr; Hikvision). This identifies IoT endpoints before opening any network ports.</li>
-                    <li><strong>Banner Grabbing:</strong> Interrogating open sockets to extract server header versions (e.g., <code>lighttpd/1.4.35</code>, <code>BusyBox telnetd</code>).</li>
-                    <li><strong>CVE & CVSS Scoring:</strong> Correlates software versions with the NIST National Vulnerability Database (NVD) and evaluates Common Vulnerability Scoring System (CVSS v3.1) metrics (0.0 to 10.0 scale).</li>
-                </ul>
-
-                <h4>2. OWASP IoT Top 10 Mapping:</h4>
-                <div class="table-responsive">
-                    <table class="theory-table">
-                        <thead>
-                            <tr><th>OWASP Category</th><th>Threat Description</th><th>Scanner Detection</th></tr>
-                        </thead>
-                        <tbody>
-                            <tr><td><strong>I1: Weak Passwords</strong></td><td>Factory default credentials (admin:admin)</td><td>Safe HTTP & Telnet credential audit</td></tr>
-                            <tr><td><strong>I2: Insecure Services</strong></td><td>Cleartext management (Telnet Port 23)</td><td>Port scan & banner grabbing</td></tr>
-                            <tr><td><strong>I3: Insecure Interfaces</strong></td><td>Unauthenticated camera feeds (RTSP Port 554)</td><td>RTSP protocol handshake check</td></tr>
-                            <tr><td><strong>I7: Insecure Transfer</strong></td><td>Unencrypted web admin (HTTP vs HTTPS)</td><td>Port 80 detection without TLS</td></tr>
-                            <tr><td><strong>I8: Outdated Firmware</strong></td><td>Known unpatched CVEs (e.g. RomPager, Hikvision)</td><td>NVD API 2.0 & offline database lookup</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-
-                <h4>3. Defense-in-Depth Remediation:</h4>
+                <h4>7 Competitive Upgrades &amp; Their Information Security Value:</h4>
                 <ol>
-                    <li><strong>VLAN Segmentation:</strong> Isolate IoT devices on a dedicated guest/IoT VLAN.</li>
-                    <li><strong>Zero Trust:</strong> Disable legacy cleartext services (Telnet, FTP, UPnP). Enforce SSH and HTTPS.</li>
-                    <li><strong>Mandatory Credential Rotation:</strong> Force users to set a unique passphrase during initial setup.</li>
+                    <li><strong>Network Discovery (Python + Nmap):</strong> Combines Nmap ping/ARP discovery with Python ARP cache parsing &amp; IEEE OUI vendor fingerprinting.</li>
+                    <li><strong>Vulnerability Intelligence (NVD + CISA KEV + EPSS):</strong> Goes beyond CVSS by prioritizing bugs that CISA confirms are actively exploited (KEV) and scoring exploit likelihood (EPSS).</li>
+                    <li><strong>AI Security Analyst (Gemini + LangChain):</strong> Translates technical CVE jargon into plain-English risk summaries and prioritized remediation checklists.</li>
+                    <li><strong>Network Topology (Cytoscape.js):</strong> Visualizes attack surface relationships and highlights risky IoT hubs in red.</li>
+                    <li><strong>Automated Security Alerts (n8n):</strong> Pushes real-time webhooks to n8n Community Edition when critical/KEV exposures are found.</li>
+                    <li><strong>Security History &amp; Drift Detection (SQLite + FastAPI):</strong> Compares snapshots across time to catch rogue IoT devices or newly opened ports.</li>
+                    <li><strong>Security Hardening (FastAPI + Pydantic + JWT):</strong> Enforces RBAC, salted PBKDF2 hashing, rate limiting, and strict IP/CIDR sanitization.</li>
                 </ol>
             </div>
             <div class="modal-footer">

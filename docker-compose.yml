@@ -1,0 +1,57 @@
+services:
+  backend:
+    build: .
+    container_name: iot-scanner-backend
+    command: uvicorn backend.main:app --host 0.0.0.0 --port 8000
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      - SCANNER_DB_PATH=/app/data/scanner_history.db
+      - N8N_WEBHOOK_URL=${N8N_WEBHOOK_URL:-http://n8n:5678/webhook/iot-security-alert}
+    volumes:
+      - ./data:/app/data
+      - ./reports:/app/reports
+    networks:
+      - iot-sec-net
+
+  frontend:
+    build: .
+    container_name: iot-scanner-frontend
+    command: python run.py frontend
+    ports:
+      - "5000:5000"
+    environment:
+      - BACKEND_URL=http://backend:8000
+      - SCANNER_DB_PATH=/app/data/scanner_history.db
+    depends_on:
+      - backend
+    volumes:
+      - ./data:/app/data
+      - ./reports:/app/reports
+    networks:
+      - iot-sec-net
+
+  # Optional Zero-Cost Self-Hosted n8n Community Edition for Automated Alerts
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: iot-scanner-n8n
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - WEBHOOK_URL=http://localhost:5678/
+    volumes:
+      - n8n_data:/home/node/.n8n
+    networks:
+      - iot-sec-net
+
+networks:
+  iot-sec-net:
+    driver: bridge
+
+volumes:
+  n8n_data:

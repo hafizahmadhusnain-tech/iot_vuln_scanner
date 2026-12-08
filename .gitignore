@@ -1,73 +1,25 @@
-# Byte-compiled / optimized / DLL files
+# Python & Virtual Environment
+venv/
+.venv/
 __pycache__/
 *.py[cod]
 *$py.class
-
-# Virtual environments
-venv/
-env/
-ENV/
-env.bak/
-venv.bak/
-.venv/
-
-# Environment variables & secrets
-.env
-.env.local
-.env.*.local
-*.pem
-*.key
-
-# Distribution / packaging
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-share/python-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
-MANIFEST
-
-# VS Code settings & workspace
-.vscode/
-!.vscode/settings.json
-!.vscode/tasks.json
-!.vscode/launch.json
-!.vscode/extensions.json
-*.code-workspace
-.history/
-
-# Jupyter Notebook checkpoints
-.ipynb_checkpoints
-
-# pytest / coverage metrics
-.cache
 .pytest_cache/
-.coverage
-.coverage.*
-htmlcov/
-*.cover
-*.pyo
 
-# Operating System generated files
+# Environment Secrets & API Keys
+.env
+
+# SQLite Database Files
+data/*.db
+data/*.db-journal
+data/*.sqlite
+
+# Generated Reports (keep .gitkeep)
+reports/*.html
+reports/*.json
+
+# OS / IDE Files
 .DS_Store
-.DS_Store?
-._*
-.Spotlight-V100
-.Trashes
-ehthumbs.db
 Thumbs.db
-
-# Logs & Databases
-*.log
-*.sqlite
-*.db
+.vscode/
+.idea/

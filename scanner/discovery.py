@@ -2,14 +2,19 @@
 ==============================================================================
 MODULE: scanner/discovery.py
 PURPOSE: Discover active IoT devices on the Local Area Network (LAN).
+UPGRADE COVERED: #1 Network Discovery (Python + Nmap + IEEE OUI)
 CONCEPTS COVERED (Course: Information Security):
-  1. Data Link Layer (Layer 2) vs Network Layer (Layer 3) Mapping:
+  1. Hybrid Host Discovery (Python + Nmap):
+     - Uses Nmap (`nmap -sn`) when installed to run ICMP/ARP host discovery
+       and capture MAC addresses + vendor strings directly.
+     - Always pairs with Pure Python concurrent subnet probing + OS ARP table
+       (`arp -a`) so discovery works even without Nmap installed.
+  2. Data Link Layer (Layer 2) vs Network Layer (Layer 3) Mapping:
      - IP addresses identify endpoints logically.
      - MAC addresses identify physical network interfaces.
      - ARP (Address Resolution Protocol) resolves IP -> MAC.
-  2. Device Fingerprinting via IEEE OUI (Organizationally Unique Identifier):
-     - The first 3 bytes (24 bits) of a MAC address are assigned to the vendor.
-     - Matching prefixes against oui.csv reveals device manufacturers
+  3. Device Fingerprinting via IEEE OUI (Organizationally Unique Identifier):
+     - The first 3 bytes (24 bits) of a MAC address identify the manufacturer
        (e.g., Raspberry Pi, Espressif ESP32, Hikvision IP Camera).
 ==============================================================================
 """
@@ -17,20 +22,26 @@ CONCEPTS COVERED (Course: Information Security):
 import os
 import re
 import csv
+import shutil
 import socket
+import ipaddress
 import subprocess
-import platform
 from concurrent.futures import ThreadPoolExecutor
+from typing import List, Dict, Any, Optional
 
 # Default path to the OUI database CSV
 OUI_FILE_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "oui.csv")
+
+
+def check_nmap_installed() -> bool:
+    """Checks if the Nmap CLI binary is available in the system PATH."""
+    return shutil.which("nmap") is not None
 
 
 def load_oui_database(csv_path: str = OUI_FILE_PATH) -> dict:
     """
     Loads the IEEE OUI database from a CSV file into memory.
     Returns a dictionary mapping normalized 6-character hex prefixes to vendor info.
-    Example key: 'b827eb' -> {'vendor': 'Raspberry Pi Foundation', 'device_class': 'Single Board Computer'}
     """
     oui_dict = {}
     if not os.path.exists(csv_path):
@@ -40,7 +51,6 @@ def load_oui_database(csv_path: str = OUI_FILE_PATH) -> dict:
         with open(csv_path, mode="r", encoding="utf-8") as file:
             reader = csv.DictReader(file)
             for row in reader:
-                # Clean prefix: remove colons, hyphens, and make lowercase
                 raw_prefix = row.get("prefix", "").replace(":", "").replace("-", "").strip().lower()
                 if len(raw_prefix) >= 6:
                     oui_dict[raw_prefix[:6]] = {
@@ -61,7 +71,6 @@ def lookup_mac_vendor(mac_address: str, oui_db: dict) -> dict:
     if not mac_address:
         return {"vendor": "Unknown", "device_class": "Unknown"}
 
-    # Normalize MAC: "4C-D0-CB-97-22-54" -> "4cd0cb"
     clean_mac = re.sub(r"[^0-9a-fA-F]", "", mac_address).lower()
 
     if len(clean_mac) >= 6:
@@ -69,7 +78,6 @@ def lookup_mac_vendor(mac_address: str, oui_db: dict) -> dict:
         if prefix in oui_db:
             return oui_db[prefix]
 
-    # Special case: Broadcast or Multicast MACs
     if clean_mac.startswith("ffffff") or clean_mac.startswith("01005e"):
         return {"vendor": "Network Broadcast/Multicast", "device_class": "Infrastructure"}
 
@@ -78,12 +86,11 @@ def lookup_mac_vendor(mac_address: str, oui_db: dict) -> dict:
 
 def get_local_ip() -> str:
     """
-    Finds the host machine's primary local IP address by opening a temporary UDP socket.
-    Does not send any real packets across the internet.
+    Finds the host machine's primary local IP address using a temporary UDP socket.
+    Does not send packets across the internet.
     """
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        # 8.8.8.8:80 is used as a routing reference
         s.connect(("8.8.8.8", 80))
         local_ip = s.getsockname()[0]
         s.close()
@@ -93,10 +100,7 @@ def get_local_ip() -> str:
 
 
 def get_default_subnet() -> str:
-    """
-    Derives the /24 subnet from the local machine's IP.
-    Example: 192.168.10.98 -> 192.168.10.0/24
-    """
+    """Derives the /24 subnet from the local machine's IP (e.g. 192.168.10.0/24)."""
     local_ip = get_local_ip()
     if local_ip != "127.0.0.1":
         parts = local_ip.split(".")
@@ -104,48 +108,104 @@ def get_default_subnet() -> str:
     return "192.168.1.0/24"
 
 
+def parse_cidr_hosts(subnet: str, max_hosts: int = 254) -> List[str]:
+    """
+    Safely parses a CIDR subnet (like 192.168.10.0/24) into a list of host IP strings.
+    Limits sweep size to max_hosts so scanning stays fast and non-intrusive.
+    """
+    try:
+        network = ipaddress.ip_network(subnet.strip(), strict=False)
+        hosts = [str(ip) for ip in network.hosts()]
+        if not hosts and network.num_addresses == 1:
+            return [str(network.network_address)]
+        return hosts[:max_hosts]
+    except ValueError:
+        base_match = re.match(r"^(\d{1,3}\.\d{1,3}\.\d{1,3})", subnet or "")
+        base_ip = base_match.group(1) if base_match else "192.168.1"
+        return [f"{base_ip}.{i}" for i in range(1, min(max_hosts, 254) + 1)]
+
+
+def nmap_discover_hosts(subnet: str, timeout: int = 25) -> List[Dict[str, Any]]:
+    """
+    Runs Nmap Ping/ARP Host Discovery (`nmap -sn <subnet>`) when Nmap is installed.
+    Extracts IP addresses, MAC addresses, and Nmap's vendor string.
+    """
+    if not check_nmap_installed():
+        return []
+
+    discovered = []
+    try:
+        output = subprocess.check_output(
+            ["nmap", "-sn", subnet],
+            text=True,
+            stderr=subprocess.DEVNULL,
+            timeout=timeout,
+        )
+        current_ip = None
+        for line in output.splitlines():
+            line = line.strip()
+            ip_match = re.search(r"Nmap scan report for (?:.*\()?(\d{1,3}(?:\.\d{1,3}){3})\)?", line)
+            if ip_match:
+                if current_ip:
+                    discovered.append({"ip": current_ip, "mac": "", "nmap_vendor": ""})
+                current_ip = ip_match.group(1)
+                continue
+
+            mac_match = re.search(r"MAC Address:\s*([0-9A-Fa-f:]{17})\s*(?:\(([^)]+)\))?", line)
+            if mac_match and current_ip:
+                discovered.append({
+                    "ip": current_ip,
+                    "mac": mac_match.group(1).lower(),
+                    "nmap_vendor": (mac_match.group(2) or "").strip(),
+                })
+                current_ip = None
+
+        if current_ip:
+            discovered.append({"ip": current_ip, "mac": "", "nmap_vendor": ""})
+    except Exception as error:
+        print(f"[!] Nmap host discovery warning: {error}")
+
+    return discovered
+
+
 def parse_arp_table() -> list:
     """
     Reads the operating system's ARP cache (using 'arp -a').
-    Returns a list of dictionaries with IP and MAC address.
-    Works seamlessly across Windows, Linux, and macOS.
+    Works across Windows, Linux, and macOS.
     """
     devices = []
     try:
         output = subprocess.check_output(["arp", "-a"], text=True, stderr=subprocess.DEVNULL)
-        lines = output.splitlines()
-
-        for line in lines:
+        for line in output.splitlines():
             line = line.strip()
-            # Windows arp -a format: 192.168.10.1  4c-d0-cb-97-22-54  dynamic
-            match_win = re.search(r"(\d{1,3}(?:\.\d{1,3}){3})\s+([0-9a-fA-F]{2}[:-][0-9a-fA-F]{2}[:-][0-9a-fA-F]{2}[:-][0-9a-fA-F]{2}[:-][0-9a-fA-F]{2}[:-][0-9a-fA-F]{2})", line)
-            # Linux arp -a format: ? (192.168.1.1) at 00:11:22:33:44:55 [ether] on eth0
-            match_nix = re.search(r"\(?(\d{1,3}(?:\.\d{1,3}){3})\)?\s+at\s+([0-9a-fA-F]{2}[:-][0-9a-fA-F]{2}[:-][0-9a-fA-F]{2}[:-][0-9a-fA-F]{2}[:-][0-9a-fA-F]{2}[:-][0-9a-fA-F]{2})", line)
-
+            match_win = re.search(
+                r"(\d{1,3}(?:\.\d{1,3}){3})\s+([0-9a-fA-F]{2}[:-][0-9a-fA-F]{2}[:-][0-9a-fA-F]{2}[:-][0-9a-fA-F]{2}[:-][0-9a-fA-F]{2}[:-][0-9a-fA-F]{2})",
+                line,
+            )
+            match_nix = re.search(
+                r"\(?(\d{1,3}(?:\.\d{1,3}){3})\)?\s+at\s+([0-9a-fA-F]{2}[:-][0-9a-fA-F]{2}[:-][0-9a-fA-F]{2}[:-][0-9a-fA-F]{2}[:-][0-9a-fA-F]{2}[:-][0-9a-fA-F]{2})",
+                line,
+            )
             match = match_win or match_nix
             if match:
                 ip_addr = match.group(1)
                 mac_addr = match.group(2).replace("-", ":").lower()
-
-                # Filter out broadcast and multicast IP ranges
-                if ip_addr.endswith(".255") or ip_addr.startswith("224.") or ip_addr.startswith("239.") or ip_addr == "255.255.255.255":
+                if (
+                    ip_addr.endswith(".255")
+                    or ip_addr.startswith("224.")
+                    or ip_addr.startswith("239.")
+                    or ip_addr == "255.255.255.255"
+                ):
                     continue
-
-                devices.append({
-                    "ip": ip_addr,
-                    "mac": mac_addr
-                })
+                devices.append({"ip": ip_addr, "mac": mac_addr})
     except Exception as error:
         print(f"[!] Error reading system ARP table: {error}")
 
     return devices
 
 
-def _probe_ip(ip: str):
-    """
-    Fast, non-intrusive probe to trigger an ARP request in the OS network stack.
-    Tries a quick TCP handshake to port 80 or 443 with a 150ms timeout.
-    """
+def _probe_ip(ip: str) -> bool:
+    """Fast TCP probe to trigger an OS ARP resolution for the target IP."""
     for port in (80, 443, 22, 53):
         try:
             s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -158,23 +218,30 @@ def _probe_ip(ip: str):
     return False
 
 
-def sweep_subnet(base_ip: str, start: int = 1, end: int = 254, max_workers: int = 50):
+def sweep_subnet(base_ip_or_cidr: str, start: int = 1, end: int = 254, max_workers: int = 50):
     """
-    Concurrently probes all IP addresses in the subnet to populate the ARP cache.
-    Example: base_ip='192.168.10' will probe 192.168.10.1 to 192.168.10.254.
+    Concurrently probes IP addresses in the target subnet to populate the ARP cache.
+    Accepts either a base IP prefix ('192.168.10') or a CIDR string ('192.168.10.0/24').
     """
-    ips = [f"{base_ip}.{i}" for i in range(start, end + 1)]
+    if "/" in base_ip_or_cidr:
+        ips = parse_cidr_hosts(base_ip_or_cidr)
+    else:
+        ips = [f"{base_ip_or_cidr}.{i}" for i in range(start, end + 1)]
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         executor.map(_probe_ip, ips)
 
 
-def discover_devices(subnet: str = None, perform_sweep: bool = True) -> list:
+def discover_devices(
+    subnet: Optional[str] = None,
+    perform_sweep: bool = True,
+    use_nmap: bool = True,
+) -> list:
     """
-    Primary discovery function:
-    1. If perform_sweep is True, sends concurrent lightweight probes to refresh the ARP table.
-    2. Reads the system ARP table to extract active IP & MAC addresses.
-    3. Looks up each MAC in the OUI database to label the vendor & device type.
-    4. Marks local host and default gateway.
+    Primary discovery function combining Python ARP + Nmap + IEEE OUI lookup:
+      1. If use_nmap is True and Nmap is installed, runs `nmap -sn` host discovery.
+      2. If perform_sweep is True, sends lightweight Python TCP probes to refresh OS ARP cache.
+      3. Reads OS ARP cache and merges with Nmap findings.
+      4. Enriches every MAC address with vendor & device_class from `data/oui.csv`.
     """
     local_ip = get_local_ip()
     oui_db = load_oui_database()
@@ -182,52 +249,65 @@ def discover_devices(subnet: str = None, perform_sweep: bool = True) -> list:
     if not subnet:
         subnet = get_default_subnet()
 
-    # Extract base IP from subnet string, e.g. "192.168.10.0/24" -> "192.168.10"
-    base_match = re.match(r"^(\d{1,3}\.\d{1,3}\.\d{1,3})", subnet)
-    base_ip = base_match.group(1) if base_match else "192.168.1"
+    nmap_used = False
+    merged_by_ip: Dict[str, Dict[str, str]] = {}
 
-    # Step 1: Probe subnet to refresh OS ARP cache (optional active sweep)
+    # Step 1: Optional Nmap host discovery (-sn)
+    if use_nmap and check_nmap_installed():
+        nmap_hosts = nmap_discover_hosts(subnet)
+        if nmap_hosts:
+            nmap_used = True
+            for h in nmap_hosts:
+                merged_by_ip[h["ip"]] = {
+                    "ip": h["ip"],
+                    "mac": h.get("mac", ""),
+                    "nmap_vendor": h.get("nmap_vendor", ""),
+                    "source": "Nmap (-sn)",
+                }
+
+    # Step 2: Python concurrent TCP sweep to populate ARP table
     if perform_sweep:
         try:
-            sweep_subnet(base_ip, start=1, end=254, max_workers=40)
+            sweep_subnet(subnet, max_workers=40)
         except Exception as e:
             print(f"[!] Warning during ARP sweep: {e}")
 
-    # Step 2: Read refreshed ARP entries
-    arp_entries = parse_arp_table()
-
-    discovered = []
-    seen_ips = set()
-
-    for entry in arp_entries:
+    # Step 3: Read OS ARP table and merge
+    for entry in parse_arp_table():
         ip = entry["ip"]
         mac = entry["mac"]
+        if ip not in merged_by_ip:
+            merged_by_ip[ip] = {
+                "ip": ip,
+                "mac": mac,
+                "nmap_vendor": "",
+                "source": "Python ARP Sweep",
+            }
+        elif not merged_by_ip[ip].get("mac") and mac:
+            merged_by_ip[ip]["mac"] = mac
 
-        if ip in seen_ips:
-            continue
-        seen_ips.add(ip)
-
-        # Step 3: IEEE OUI Vendor Lookup
+    discovered = []
+    for ip, info in merged_by_ip.items():
+        mac = info.get("mac", "")
         vendor_info = lookup_mac_vendor(mac, oui_db)
 
-        # Check if this IP is likely the default gateway (usually ends with .1)
-        is_gateway = ip.endswith(".1")
-
-        # Check if this is the host machine itself
-        is_self = (ip == local_ip)
+        # If local OUI CSV didn't know it but Nmap provided a vendor, use Nmap's vendor
+        vendor_name = vendor_info["vendor"]
+        if vendor_name == "Generic / Unregistered Vendor" and info.get("nmap_vendor"):
+            vendor_name = info["nmap_vendor"]
 
         discovered.append({
             "ip": ip,
-            "mac": mac.upper(),
-            "vendor": vendor_info["vendor"],
+            "mac": mac.upper() if mac else "N/A",
+            "vendor": vendor_name,
             "device_class": vendor_info["device_class"],
-            "is_gateway": is_gateway,
-            "is_self": is_self,
-            "status": "Online"
+            "is_gateway": ip.endswith(".1"),
+            "is_self": (ip == local_ip),
+            "discovery_method": "Nmap + Python ARP/OUI" if nmap_used else "Python ARP Sweep + OUI",
+            "status": "Online",
         })
 
-    # Always ensure local host machine is represented if not already in ARP table
-    if local_ip not in seen_ips and local_ip != "127.0.0.1":
+    if local_ip not in merged_by_ip and local_ip != "127.0.0.1":
         discovered.append({
             "ip": local_ip,
             "mac": "HOST-LOOPBACK",
@@ -235,10 +315,10 @@ def discover_devices(subnet: str = None, perform_sweep: bool = True) -> list:
             "device_class": "Host Scanner Station",
             "is_gateway": False,
             "is_self": True,
-            "status": "Online"
+            "discovery_method": "Local Interface",
+            "status": "Online",
         })
 
-    # Sort devices by IP address for neat display
     def _ip_sort_key(dev):
         parts = dev["ip"].split(".")
         return [int(p) if p.isdigit() else 0 for p in parts]
@@ -247,25 +327,20 @@ def discover_devices(subnet: str = None, perform_sweep: bool = True) -> list:
     return discovered
 
 
-# ==============================================================================
-# Standalone CLI Test Runner
-# Allows the student/instructor to test device discovery independently:
-#   python scanner/discovery.py
-# ==============================================================================
 if __name__ == "__main__":
-    print("=" * 65)
-    print("  IoT Vulnerability Scanner - ARP & OUI Discovery Module")
-    print("=" * 65)
+    print("=" * 72)
+    print("  IoT Vulnerability Scanner - Network Discovery (Python + Nmap + OUI)")
+    print("=" * 72)
     print(f"[*] Local Host IP   : {get_local_ip()}")
     print(f"[*] Detected Subnet : {get_default_subnet()}")
-    print("[*] Probing local subnet and parsing ARP table...")
+    print(f"[*] Nmap Available  : {check_nmap_installed()}")
+    print("[*] Running host discovery...")
 
     devices = discover_devices(perform_sweep=True)
     print(f"[+] Total Active Devices Found: {len(devices)}\n")
-    print(f"{'IP Address':<17} {'MAC Address':<20} {'Device Class':<25} {'Vendor'}")
-    print("-" * 80)
+    print(f"{'IP Address':<20} {'MAC Address':<19} {'Device Class':<24} {'Vendor'}")
+    print("-" * 85)
     for d in devices:
-        gw_tag = " (Gateway)" if d.get("is_gateway") else ""
-        self_tag = " (Self)" if d.get("is_self") else ""
-        print(f"{d['ip'] + gw_tag + self_tag:<17} {d['mac']:<20} {d['device_class']:<25} {d['vendor']}")
-    print("=" * 80)
+        tag = " (Gateway)" if d.get("is_gateway") else (" (Self)" if d.get("is_self") else "")
+        print(f"{d['ip'] + tag:<20} {d['mac']:<19} {d['device_class']:<24} {d['vendor']}")
+    print("=" * 85)

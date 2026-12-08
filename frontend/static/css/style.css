@@ -635,3 +635,309 @@ body {
     display: flex;
     justify-content: flex-end;
 }
+
+/* ==========================================================================
+   v2.0 Upgrade Styles (JWT Gate, Tabs, Cytoscape, AI, KEV/EPSS, Drift)
+   ========================================================================== */
+
+.version-tag {
+    background: rgba(56, 189, 248, 0.2);
+    color: var(--accent-blue);
+    border: 1px solid rgba(56, 189, 248, 0.4);
+    font-size: 0.7rem;
+    padding: 1px 6px;
+    border-radius: 6px;
+    vertical-align: middle;
+}
+
+.icon-green { background: rgba(16, 185, 129, 0.15); color: var(--accent-green); }
+
+/* JWT Auth Gate */
+.auth-gate {
+    display: flex;
+    justify-content: center;
+    padding: 35px 15px;
+}
+
+.auth-card {
+    background: var(--card-bg);
+    border: 1px solid #334155;
+    border-radius: 14px;
+    padding: 30px;
+    max-width: 520px;
+    width: 100%;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+}
+
+.auth-header {
+    text-align: center;
+    margin-bottom: 22px;
+}
+
+.auth-lock-icon {
+    font-size: 2.2rem;
+    color: var(--accent-blue);
+    margin-bottom: 10px;
+}
+
+.auth-header h2 {
+    font-size: 1.25rem;
+    margin-bottom: 6px;
+}
+
+.auth-header p {
+    font-size: 0.84rem;
+    color: var(--text-secondary);
+}
+
+.auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.btn-full {
+    width: 100%;
+    justify-content: center;
+    padding: 11px;
+}
+
+.auth-error {
+    background: rgba(239, 68, 68, 0.15);
+    border: 1px solid rgba(239, 68, 68, 0.4);
+    color: #fca5a5;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+}
+
+.demo-creds-box {
+    margin-top: 20px;
+    background: #090d16;
+    border: 1px solid #1e293b;
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 0.82rem;
+}
+
+.demo-creds-title {
+    font-weight: 600;
+    color: var(--accent-blue);
+    margin-bottom: 8px;
+}
+
+.demo-creds-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-top: 6px;
+}
+
+.demo-creds-row code {
+    background: #1e293b;
+    padding: 1px 5px;
+    border-radius: 4px;
+    color: #38bdf8;
+}
+
+/* Tabs Bar */
+.tabs-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid var(--card-border);
+    padding-bottom: 12px;
+}
+
+.tab-btn {
+    background: #131c2e;
+    border: 1px solid #334155;
+    color: var(--text-secondary);
+    padding: 9px 15px;
+    border-radius: 8px;
+    font-size: 0.86rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    transition: all 0.18s ease;
+}
+
+.tab-btn:hover {
+    border-color: var(--accent-blue);
+    color: var(--text-primary);
+}
+
+.tab-btn.active {
+    background: #0284c7;
+    border-color: #0284c7;
+    color: white;
+}
+
+/* KEV & EPSS Badges */
+.kev-badge {
+    background: #dc2626;
+    color: white;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    display: inline-block;
+    letter-spacing: 0.3px;
+}
+
+.epss-bar-wrap {
+    width: 72px;
+    height: 6px;
+    background: #1e293b;
+    border-radius: 4px;
+    overflow: hidden;
+    margin-top: 3px;
+}
+
+.epss-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #38bdf8, #ef4444);
+}
+
+/* Drift Alert Banner */
+.drift-banner {
+    background: rgba(249, 115, 22, 0.12);
+    border: 1px solid rgba(249, 115, 22, 0.4);
+    border-radius: 10px;
+    padding: 14px 18px;
+    margin-bottom: 20px;
+    font-size: 0.88rem;
+}
+
+.drift-banner.clean {
+    background: rgba(16, 185, 129, 0.12);
+    border-color: rgba(16, 185, 129, 0.35);
+}
+
+.drift-detail-box {
+    background: #090d16;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin-bottom: 18px;
+    font-size: 0.86rem;
+}
+
+/* Cytoscape.js Topology */
+.topology-controls {
+    display: flex;
+    gap: 8px;
+}
+
+.topology-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    margin-bottom: 14px;
+}
+
+.legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+    margin-right: 5px;
+}
+
+.topology-wrapper {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 16px;
+}
+
+@media (max-width: 900px) {
+    .topology-wrapper {
+        grid-template-columns: 1fr;
+    }
+}
+
+.cy-canvas {
+    height: 480px;
+    background: #050811;
+    border: 1px solid #1e293b;
+    border-radius: 10px;
+}
+
+.node-inspector {
+    background: #090d16;
+    border: 1px solid #1e293b;
+    border-radius: 10px;
+    padding: 16px;
+    font-size: 0.86rem;
+    max-height: 480px;
+    overflow-y: auto;
+}
+
+.node-inspector h4 {
+    color: var(--accent-blue);
+    margin-bottom: 10px;
+}
+
+/* AI Security Analyst */
+.ai-controls-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: flex-start;
+}
+
+.ai-output-box {
+    background: #090d16;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 16px;
+    font-size: 0.9rem;
+    line-height: 1.6;
+}
+
+.device-ai-box {
+    margin-top: 14px;
+    background: rgba(56, 189, 248, 0.08);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 0.85rem;
+}
+
+.two-col-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+}
+
+@media (max-width: 900px) {
+    .two-col-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.hardening-list {
+    list-style: none;
+    margin-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    font-size: 0.86rem;
+}
+
+.hardening-list code {
+    background: #1e293b;
+    padding: 1px 5px;
+    border-radius: 4px;
+    color: #38bdf8;
+}
+
+.text-success { color: var(--accent-green); }
+

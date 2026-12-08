@@ -1,0 +1,109 @@
+{
+  "name": "IoT Vulnerability Scanner - Critical Alert Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "iot-security-alert",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "webhook-trigger-1",
+      "name": "IoT Scanner Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "iot-security-alert"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ $json.body.risk_score }}",
+              "operation": "largerEqual",
+              "value2": 75
+            }
+          ]
+        }
+      },
+      "id": "filter-critical-2",
+      "name": "Check Risk Score >= 75",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const alert = $input.first().json.body || $input.first().json;\nconst cves = (alert.cves || []).map(c => `${c.cve_id} (CVSS ${c.cvss_score}${c.is_kev ? ', CISA KEV!' : ''})`).join(', ') || 'None';\nconst message = [\n  `🚨 CRITICAL IOT SECURITY ALERT`,\n  `Device IP: ${alert.device_ip}`,\n  `Vendor: ${alert.vendor} (${alert.device_class})`,\n  `Risk Score: ${alert.risk_score}/100 (${alert.risk_level})`,\n  `Actively Exploited (CISA KEV): ${alert.has_kev ? 'YES ⚠️' : 'No'}`,\n  `CVEs: ${cves}`,\n  `Recommended Fix: ${alert.ai_summary || 'Isolate device on IoT VLAN and patch firmware immediately.'}`\n].join('\\n');\n\nreturn [{ json: { alert_message: message, raw: alert } }];"
+      },
+      "id": "format-alert-3",
+      "name": "Format Security Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [720, 220]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "notification_status",
+              "value": "Ready to route to Email / Slack / Discord / Telegram node"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "dispatch-log-4",
+      "name": "Alert Notification Sink",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [960, 220]
+    }
+  ],
+  "connections": {
+    "IoT Scanner Webhook": {
+      "main": [
+        [
+          {
+            "node": "Check Risk Score >= 75",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Risk Score >= 75": {
+      "main": [
+        [
+          {
+            "node": "Format Security Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Security Alert": {
+      "main": [
+        [
+          {
+            "node": "Alert Notification Sink",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    {
+      "name": "IoT Security"
+    }
+  ]
+}
